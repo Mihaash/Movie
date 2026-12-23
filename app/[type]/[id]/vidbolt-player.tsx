@@ -1,34 +1,13 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { PlaybackFrame } from '../../playback-frame'
 import {
   isTamil,
   preferredTrack,
   vidBoltPanel,
   type VidBoltOption,
 } from '../../../lib/providers/playback'
-
-export function PlaybackFrame({
-  title,
-  url,
-  frame,
-}: {
-  title: string
-  url: string
-  frame?: React.Ref<HTMLIFrameElement>
-}) {
-  return (
-    <iframe
-      ref={frame}
-      className="screen"
-      title={title}
-      src={url}
-      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-      allowFullScreen
-      referrerPolicy="strict-origin-when-cross-origin"
-    />
-  )
-}
 
 function audioLabel(track: VidBoltOption) {
   return isTamil(track) && !track.label.includes('தமிழ்') ? 'Tamil (தமிழ்)' : track.label

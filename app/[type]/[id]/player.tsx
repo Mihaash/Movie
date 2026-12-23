@@ -5,13 +5,13 @@ import { Play } from 'lucide-react'
 import { Item } from '../../../lib/model'
 import { record } from '../../storage'
 import { vidBoltPlayback, vidSrcPlayback } from '../../../lib/providers/playback'
-import VidBoltPlayer, { PlaybackFrame } from './vidbolt-player'
+import VidBoltPlayer from './vidbolt-player'
+import { PlaybackFrame } from '../../playback-frame'
 export default function Player({
   x,
   src,
   bolt,
   missing,
-  verified,
   play,
   initialTrailer = false,
 }: {
@@ -19,7 +19,6 @@ export default function Player({
   src?: string
   bolt?: string
   missing?: boolean
-  verified?: boolean
   play: boolean
   initialTrailer?: boolean
 }) {
@@ -77,19 +76,18 @@ export default function Player({
       )}
       {!src && !bolt && <p>Full playback unavailable for this title.</p>}
       {missing && <p>VidSrc has no source for this title or episode.</p>}
-      {url && choice !== 'Trailer' && (
-        <p>
-          {choice === 'VidSrc' && verified ? 'Listed on VidSrc.' : 'Availability unconfirmed.'} If
-          the player is blocked or unavailable, try another option. External players may show ads or
-          open tabs. Subtitle tracks depend on the player.
-        </p>
-      )}
+      {active && choice === 'VidSrc' && url && <p>VidSrc may open ad tabs.</p>}
       {active && url && (
         <>
           {choice === 'VidBolt' ? (
             <VidBoltPlayer key={url} url={url} />
           ) : (
-            <PlaybackFrame key={choice} title={choice + ' player'} url={url} />
+            <PlaybackFrame
+              key={choice}
+              title={choice + ' player'}
+              url={url}
+              blockPopups={choice !== 'VidSrc'}
+            />
           )}
           {choice === 'Trailer' && (
             <a href={'https://www.youtube.com/watch?v=' + x.trailer}>Open trailer on YouTube</a>

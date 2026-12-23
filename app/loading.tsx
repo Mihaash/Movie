@@ -1,7 +1,7 @@
 export default function Loading() {
   return (
     <main role="status">
-      Loading Hedone…
+      Loading delta…
       <div className="skeleton" />
     </main>
   )

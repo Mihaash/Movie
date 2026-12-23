@@ -44,8 +44,9 @@ export default async function Page({
         {demo && <small>Demo mode</small>}
       </header>
       <main className="detail">
+        {x.backdrop && <img className="detailBackdrop" src={x.backdrop} alt="" />}
         <section className="detailTop">
-          <img className="cover" alt="" src={x.image} />
+          {x.image && <img className="cover" alt="" src={x.image} />}
           <div>
             <div className="eyebrow">{type === 'movie' ? 'Movie' : 'TV series'}</div>
             <h1>{x.title}</h1>
@@ -82,7 +83,6 @@ export default async function Page({
           src={source.src}
           bolt={vidBolt(path)}
           missing={source.missing}
-          verified={source.verified}
           play={p.play === '1'}
           initialTrailer={p.trailer === '1'}
         />

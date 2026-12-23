@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ExternalLink, Play } from 'lucide-react'
 import { Item, providers } from '../lib/model'
 import { Save } from './common'
+import { PlaybackFrame } from './playback-frame'
 import { record } from './storage'
 
 export default function Content({ x }: { x: Item }) {
@@ -12,22 +13,15 @@ export default function Content({ x }: { x: Item }) {
   }
   return (
     <>
+      {!playing && x.image && <img className={'preview ' + x.kind} src={x.image} alt="" />}
+      <div className="eyebrow">{providers[x.kind]}</div>
       <h2>{x.title}</h2>
       <p>
         {x.sub}
         {x.sample ? ' • Demo' : ''}
         {x.access ? ' • ' + x.access : ''}
       </p>
-      {x.embed && playing && (
-        <iframe
-          title={x.title}
-          className="screen"
-          src={x.embed}
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          allowFullScreen
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
-      )}
+      {x.embed && playing && <PlaybackFrame title={x.title} url={x.embed} />}
       {x.kind === 'anime' && <p>Viewing options depend on your region.</p>}
       <div className="actions">
         {x.embed && !playing && (

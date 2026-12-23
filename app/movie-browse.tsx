@@ -1,11 +1,13 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronLeft, ChevronRight, Info, Play, Sparkles, Star } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Info, Play, TrendingUp, Star } from 'lucide-react'
 import { Filters, Item } from '../lib/model'
-import { MoviePage, SectionId, movieSections } from '../lib/movie-sections'
+import { movieGenres, MoviePage, SectionId, movieSections } from '../lib/movie-sections'
 import { Metadata, Save } from './common'
 
 type Props = {
+  toolbar: React.ReactNode
+  spotlight: boolean
   filters: Filters
   section: SectionId | ''
   page: number
@@ -70,11 +72,11 @@ function Carousel({
   const [bounds, setBounds] = useState({ start: true, end: false })
   useEffect(() => {
     const el = track.current!
-    const update = () =>
-      setBounds({
-        start: el.scrollLeft <= 2,
-        end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 2,
-      })
+    const update = () => {
+      const start = el.scrollLeft <= 2,
+        end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
+      setBounds((prev) => (prev.start === start && prev.end === end ? prev : { start, end }))
+    }
     const observer = new ResizeObserver(update)
     observer.observe(el)
     el.addEventListener('scroll', update, { passive: true })
@@ -126,7 +128,15 @@ function Carousel({
     </div>
   )
 }
-export default function MovieBrowse({ filters, section, page, navigate, moviePath }: Props) {
+export default function MovieBrowse({
+  toolbar,
+  spotlight,
+  filters,
+  section,
+  page,
+  navigate,
+  moviePath,
+}: Props) {
   const [rows, setRows] = useState<Partial<Record<SectionId, MoviePage>>>({})
   const controller = useRef<AbortController | null>(null)
   const [slide, setSlide] = useState(0)
@@ -168,7 +178,11 @@ export default function MovieBrowse({ filters, section, page, navigate, moviePat
   const featured = [...(rows.tamil?.items || []), ...(rows.trending?.items || [])]
     .filter((x, i, a) => x.backdrop && a.findIndex((y) => y.id === x.id) === i)
     .slice(0, 5)
-  const hero = featured[slide % featured.length]
+  const hero = rows.tamil && featured[slide % featured.length]
+  const touch = useRef<{ x: number; y: number } | null>(null)
+  function step(by: number) {
+    setSlide((n) => (n + by + featured.length) % featured.length)
+  }
   async function retrySection(id: SectionId) {
     const ctrl = controller.current
     if (!ctrl || ctrl.signal.aborted) return
@@ -196,17 +210,51 @@ export default function MovieBrowse({ filters, section, page, navigate, moviePat
   }
   return (
     <div className="movieBrowse">
-      {!section &&
+      {spotlight &&
+        !section &&
         (hero ? (
-          <section className="hero" aria-label="Featured">
-            <img src={hero.backdrop} alt="" fetchPriority="high" />
+          <section
+            className="hero"
+            aria-label="Featured"
+            onTouchStart={(e) => {
+              const t = e.touches[0]
+              touch.current = { x: t.clientX, y: t.clientY }
+            }}
+            onTouchEnd={(e) => {
+              const start = touch.current
+              touch.current = null
+              if (!start) return
+              const dx = e.changedTouches[0].clientX - start.x,
+                dy = e.changedTouches[0].clientY - start.y
+              if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1)
+            }}
+          >
+            {featured.map((x, i) => (
+              <img
+                key={x.id}
+                className={x === hero ? 'show' : ''}
+                src={x.backdrop}
+                alt=""
+                fetchPriority={i === 0 ? 'high' : 'low'}
+              />
+            ))}
             <div className="shade" />
-            <div className="copy">
+            <div className="copy" key={hero.id} aria-live="polite">
               <div className="eyebrow">
-                <Sparkles size={16} /> {hero.lang === 'ta' ? 'Tamil spotlight' : 'Featured movie'}
+                {hero.lang === 'ta' ? 'Tamil spotlight' : 'Featured movie'}
               </div>
               <h1 className={hero.title.length > 20 ? 'long' : ''}>{hero.title}</h1>
-              <Metadata x={hero} />
+              <Metadata
+                x={{
+                  ...hero,
+                  sub:
+                    hero.genreIds
+                      ?.map((id) => movieGenres[id])
+                      .filter(Boolean)
+                      .slice(0, 3)
+                      .join(' • ') || hero.sub,
+                }}
+              />
               <p>{hero.overview}</p>
               <div className="actions">
                 <a className="primary" href={moviePath(hero, true)}>
@@ -223,26 +271,21 @@ export default function MovieBrowse({ filters, section, page, navigate, moviePat
             {featured.length > 1 && (
               <>
                 <div className="dots">
+                  <button aria-label="Previous feature" onClick={() => step(-1)}>
+                    <ChevronLeft />
+                  </button>
                   {featured.map((x, i) => (
                     <button
                       key={x.id}
+                      aria-pressed={x.id === hero.id}
                       aria-label={'Feature ' + x.title}
                       className={x.id === hero.id ? 'active' : ''}
                       onClick={() => setSlide(i)}
-                    />
+                    >
+                      <img src={x.backdrop} alt="" />
+                    </button>
                   ))}
-                </div>
-                <div className="arrows">
-                  <button
-                    aria-label="Previous feature"
-                    onClick={() => setSlide((slide + featured.length - 1) % featured.length)}
-                  >
-                    <ChevronLeft />
-                  </button>
-                  <button
-                    aria-label="Next feature"
-                    onClick={() => setSlide((slide + 1) % featured.length)}
-                  >
+                  <button aria-label="Next feature" onClick={() => step(1)}>
                     <ChevronRight />
                   </button>
                 </div>
@@ -252,6 +295,7 @@ export default function MovieBrowse({ filters, section, page, navigate, moviePat
         ) : !rows.tamil || !rows.trending ? (
           <div className="hero skeleton" role="status" aria-label="Loading featured movie" />
         ) : null)}
+      {toolbar}
       {section && (
         <button className="backToRows" onClick={() => navigate('')}>
           <ArrowLeft size={18} />
@@ -265,8 +309,15 @@ export default function MovieBrowse({ filters, section, page, navigate, moviePat
           <section className="movieRow" aria-label={title} key={definition.id}>
             <div className="rowhead">
               <div>
-                {section ? <h1>{title}</h1> : <h2>{title}</h2>}
-                {'description' in definition && (
+                {section ? (
+                  <h1>{title}</h1>
+                ) : (
+                  <h2>
+                    {definition.id === 'trending' && <TrendingUp />}
+                    {title}
+                  </h2>
+                )}
+                {section && 'description' in definition && (
                   <p className="rowDescription">{definition.description}</p>
                 )}
               </div>

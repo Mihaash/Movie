@@ -4,11 +4,9 @@ import {
   Search,
   Bookmark,
   Play,
-  ChevronLeft,
   ChevronRight,
   ChevronDown,
   Star,
-  Info,
   Flame,
   LayoutGrid,
   Clapperboard,
@@ -22,8 +20,7 @@ import {
   Compass,
   House,
   ExternalLink,
-  Radio,
-  Sparkles,
+  Info,
   TriangleAlert,
 } from 'lucide-react'
 import {
@@ -107,7 +104,7 @@ export default function Hub() {
     [revision, reload] = useState(0)
   const [data, put] = useState<Results>({}),
     [item, select] = useState<Item>(),
-    [status, show] = useState(false),
+    [about, showAbout] = useState(false),
     [hist, switchList] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const { q, view, tab, region, lang, genre, year, section, page } = s
@@ -122,15 +119,14 @@ export default function Hub() {
   const categories = (tab === 'all' ? kinds : [tab]).filter(
     (k) => !browsingMovies || k !== 'movies',
   )
-  const demo = Object.values(data).some((d) => d.demo)
   function change(p: Partial<State>, replace = false) {
     const next = { ...s, ...p, page: p.page || '1' }
     if (p.tab !== undefined || p.q) next.section = ''
     window.history[replace ? 'replaceState' : 'pushState'](null, '', homeUrl(next))
     set(next)
-    if (next.q || next.tab !== 'all' || next.view !== 'home' || next.lang) expand(true)
+
     if (p.q !== undefined) type(p.q)
-    if (!replace) window.scrollTo(0, 0)
+    if (!replace || next.q !== q) window.scrollTo(0, 0)
   }
   useEffect(() => {
     const restore = () => {
@@ -249,6 +245,7 @@ export default function Hub() {
   }
   const nav = (v: View, name: string, Icon: typeof House) => (
     <button
+      aria-current={view === v ? 'page' : undefined}
       className={view === v ? 'current' : ''}
       onClick={() => {
         change({ view: v, tab: 'all', q: '', section: '' })
@@ -259,9 +256,99 @@ export default function Hub() {
       {name}
     </button>
   )
+  const toolbar = (
+    <div className="filters">
+      <div className="tabs">
+        {(Object.keys(tabs) as Tab[]).map((k) => {
+          const Icon = icons[k]
+          return (
+            <button
+              key={k}
+              className={k + (tab === k ? ' active' : '')}
+              aria-pressed={tab === k}
+              onClick={() => change({ tab: k })}
+            >
+              <Icon />
+              {tabs[k]}
+            </button>
+          )
+        })}
+      </div>
+      <button
+        className={'filter icon ' + (more || lang || year || genre ? 'saved' : '')}
+        aria-label="Filters"
+        aria-expanded={more}
+        onClick={() => expand(!more)}
+      >
+        <SlidersHorizontal />
+      </button>
+      <div className={more ? 'options' : 'options collapsed'}>
+        <label>
+          <select
+            aria-label="Language"
+            value={lang}
+            onChange={(e) => change({ lang: e.target.value })}
+          >
+            <option value="">All languages</option>
+            <option value="ta">Tamil</option>
+            <option value="en">English</option>
+            <option value="hi">Hindi</option>
+            <option value="te">Telugu</option>
+            <option value="ml">Malayalam</option>
+            <option value="kn">Kannada</option>
+            <option value="ja">Japanese</option>
+          </select>
+          <ChevronDown size={15} />
+        </label>
+        <label>
+          <select
+            aria-label="Genre"
+            value={genre}
+            onChange={(e) => change({ genre: e.target.value })}
+          >
+            <option value="">All genres</option>
+            {Object.entries(movieGenres).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={15} />
+        </label>
+        <label>
+          <select
+            aria-label="Release year"
+            value={year}
+            onChange={(e) => change({ year: e.target.value })}
+          >
+            <option value="">All years</option>
+            {Array.from({ length: new Date().getUTCFullYear() - 1874 + 6 }, (_, i) =>
+              String(new Date().getUTCFullYear() + 5 - i),
+            ).map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={15} />
+        </label>
+        {(lang || genre || year || region !== 'IN') && (
+          <button
+            title="Reset filters"
+            aria-label="Reset filters"
+            onClick={() => {
+              change({ lang: '', genre: '', year: '', region: 'IN' })
+            }}
+          >
+            <X size={17} />
+          </button>
+        )}
+      </div>
+    </div>
+  )
   return (
     <>
-      <header>
+      <header className={browsingMovies && view === 'home' && !section ? 'overlay' : ''}>
         <Logo />
         <nav>
           {nav('home', 'Home', House)}
@@ -281,12 +368,23 @@ export default function Hub() {
           <input
             aria-label="Search entertainment"
             ref={input}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                change({ q: '' }, true)
+                input.current?.blur()
+              }
+            }}
             maxLength={120}
             value={text}
             onChange={(e) => type(e.target.value)}
             autoComplete="off"
-            placeholder={library ? 'Search your library' : 'Search movies, anime, and more...'}
+            placeholder="Search"
           />
+          {!text && (
+            <span className="hint">
+              {library ? 'Search your library' : 'Search movies, anime, videos…'}
+            </span>
+          )}
           {text ? (
             <button type="button" aria-label="Clear search" onClick={() => change({ q: '' }, true)}>
               <X />
@@ -295,9 +393,13 @@ export default function Hub() {
             <kbd>/</kbd>
           )}
         </form>
-        <button className="demo" onClick={() => show(true)}>
-          <i />
-          {demo ? 'Demo mode' : 'Providers'}
+        <button
+          className="about"
+          aria-label="About delta"
+          title="About delta"
+          onClick={() => showAbout(true)}
+        >
+          <Info />
         </button>
         <label className="region">
           <Globe />
@@ -342,100 +444,14 @@ export default function Hub() {
             )}
           </div>
         )}
-        <div className="filters">
-          <div className="tabs">
-            {(Object.keys(tabs) as Tab[]).map((k) => {
-              const Icon = icons[k]
-              return (
-                <button
-                  key={k}
-                  className={k + (tab === k ? ' active' : '')}
-                  aria-pressed={tab === k}
-                  onClick={() => change({ tab: k })}
-                >
-                  <Icon />
-                  {tabs[k]}
-                </button>
-              )
-            })}
-          </div>
-          <button
-            className={'filter icon ' + (more || lang ? 'saved' : '')}
-            aria-label="Filters"
-            aria-expanded={more}
-            onClick={() => expand(!more)}
-          >
-            <SlidersHorizontal />
-          </button>
-        </div>
-        {more && (
-          <div className="options">
-            <label>
-              Language{' '}
-              <select
-                aria-label="Language"
-                value={lang}
-                onChange={(e) => change({ lang: e.target.value })}
-              >
-                <option value="">All languages</option>
-                <option value="ta">Tamil</option>
-                <option value="en">English</option>
-                <option value="hi">Hindi</option>
-                <option value="te">Telugu</option>
-                <option value="ml">Malayalam</option>
-                <option value="kn">Kannada</option>
-                <option value="ja">Japanese</option>
-              </select>
-            </label>
-            <label>
-              Genre{' '}
-              <select
-                aria-label="Genre"
-                value={genre}
-                onChange={(e) => change({ genre: e.target.value })}
-              >
-                <option value="">All genres</option>
-                {Object.entries(movieGenres).map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Release year{' '}
-              <select
-                aria-label="Release year"
-                value={year}
-                onChange={(e) => change({ year: e.target.value })}
-              >
-                <option value="">All years</option>
-                {Array.from({ length: new Date().getUTCFullYear() - 1874 + 6 }, (_, i) =>
-                  String(new Date().getUTCFullYear() + 5 - i),
-                ).map((y) => (
-                  <option key={y} value={y}>
-                    {y}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              onClick={() => {
-                change({ lang: '', genre: '', year: '', region: 'IN' })
-                expand(false)
-              }}
-            >
-              Reset filters
-            </button>
-            {!library && (
-              <small>
-                Genre and release year apply to movies. Language and region apply where supported.
-              </small>
-            )}
-          </div>
+        {!browsingMovies && toolbar}
+        {browsingMovies && !ready && (
+          <div className="hero skeleton" role="status" aria-label="Loading featured movie" />
         )}
         {browsingMovies && ready && (
           <MovieBrowse
+            toolbar={toolbar}
+            spotlight={view === 'home'}
             key={[lang, genre, year, region, section, page].join('|')}
             filters={s}
             section={section}
@@ -507,30 +523,14 @@ export default function Hub() {
             )
           })
         )}
-        <footer>
-          <button onClick={() => show(true)}>Provider status</button>
-          <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
-        </footer>
       </main>
-      {status && (
-        <Dialog close={() => show(false)}>
-          <h2>
-            <Radio />
-            Provider status
-          </h2>
-          {kinds.map((k) => (
-            <div key={k} className="status">
-              <b>{providers[k]}</b>
-              <p>
-                {data[k]?.note ||
-                  (data[k]
-                    ? 'Connected'
-                    : k === 'movies' && browsingMovies
-                      ? 'Live TMDB collections. Each collection reports its own availability.'
-                      : 'Not loaded in this view')}
-              </p>
-            </div>
-          ))}
+      {about && (
+        <Dialog close={() => showAbout(false)}>
+          <h2>About delta</h2>
+          <a className="credit" href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">
+            <img width="96" src="/tmdb.svg" alt="TMDB" />
+          </a>
+          <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
         </Dialog>
       )}
       {item && (

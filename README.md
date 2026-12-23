@@ -1,4 +1,4 @@
-# Hedone
+# delta
 
 A standalone Next.js App Router and TypeScript entertainment hub. The workspace started empty. Movies and TV share a catalog, and each of the other two categories has its own discovery adapter.
 
@@ -13,7 +13,7 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). For a production build run `npm run build` followed by `npm start`.
 
-The app runs without a private key. The homepage movie collections require a TMDB credential and `DEMO_MODE=false`. Public providers run live by default. Search and detail pages can still use labeled samples when credentials are missing. Select **Demo mode** or **Provider status** to see catalog availability. External embeds and outbound links need the internet.
+The app runs without a private key. The homepage movie collections require a TMDB credential and `DEMO_MODE=false`. Public providers run live by default. Search and detail pages can still use labeled samples when credentials are missing. Each section displays its own availability or demo label. TMDB credits are in **About delta**. External embeds and outbound links need the internet.
 
 ## Configure providers
 
@@ -27,7 +27,7 @@ Copy `.env.example` to `.env.local` once, fill in the settings you need, and res
 | [AniList](https://docs.anilist.co/guide/auth/)                              | No key for public GraphQL queries.                                         | Titles, posters and stream links when listed. Check viewing rights and dubs on the linked service.                                                                                                                                                |
 | [YouTube](https://developers.google.com/youtube/registering_an_application) | Enable YouTube Data API v3 and set `YOUTUBE_API_KEY`.                      | [Video search](https://developers.google.com/youtube/v3/docs/search/list) requests embeddable results. Provider [iframes](https://developers.google.com/youtube/player_parameters) work independently of discovery credentials.                   |
 
-Use `off` instead of either player origin to disable it. With both disabled, full playback is marked unavailable and any trailer remains accessible. Third-party frames control ads, cookies, captions, access restrictions and playback. VidSrc rejected sandboxed embeds during testing. The hub loads these frames only after a playback action. Use providers and media you have permission to offer. Before hosting publicly, review service terms, replace demo artwork as needed, and set request limits for your API quotas.
+Use `off` instead of either player origin to disable it. With both disabled, full playback is marked unavailable and any trailer remains accessible. VidSrc loads directly and may open ad tabs. VidBolt and YouTube embeds use browser restrictions that block popups and redirects of the delta page. The hub loads these frames only after a playback action. Use providers and media you have permission to offer. Before hosting publicly, review service terms, replace demo artwork as needed, and set request limits for your API quotas.
 
 ## Walkthrough
 
@@ -42,7 +42,7 @@ Language and region depend on provider support. TMDB filters by original languag
 
 ## Audio language
 
-Hedone shows **Available Audio Languages** when VidBolt reports playable tracks. On supported mobile embeds, open Settings inside VidBolt to load its current options. Hedone selects a reported Tamil track first, then a track the provider identifies as original. Track changes are sent to the same player without reloading it. The provider controls whether playback position is preserved.
+delta shows **Available Audio Languages** when VidBolt reports playable tracks. On supported mobile embeds, open Settings inside VidBolt to load its current options. delta selects a reported Tamil track first, then a track the provider identifies as original. Track changes are sent to the same player without reloading it. The provider controls whether playback position is preserved.
 
 VidSrc and VidBolt sessions that do not report track information show **Audio languages available inside player**. Subtitle controls stay separate. The catalog does not infer playback audio from TMDB metadata.
 

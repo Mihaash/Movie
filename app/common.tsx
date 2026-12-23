@@ -6,10 +6,12 @@ export function Logo() {
   return (
     <a className="logo" href="/">
       <svg width="38" height="38" viewBox="0 0 40 40" fill="currentColor" aria-hidden>
-        <path d="M7 5Q8 3 10 4L16 7 12 33 5 36Q2 37 3 33Z M25 5Q26 3 28 4L35 8 31 34Q30 37 28 36L21 32Z" />
-        <path d="M14 12L27 20 12 28Z" />
+        <path
+          fillRule="evenodd"
+          d="M17 5Q20 0 23 5L39 33Q41 37 36 37H4Q-1 37 1 33ZM16 17V31L28 24Z"
+        />
       </svg>
-      Hedone
+      delta
     </a>
   )
 }
@@ -19,6 +21,7 @@ export function Save({ x }: { x: Item }) {
   return (
     <button
       aria-label={label}
+      aria-pressed={saved}
       title={label}
       className={'save icon ' + (saved ? 'saved' : '')}
       onClick={() => record(x, 'saved')}

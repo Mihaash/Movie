@@ -90,3 +90,30 @@ test('independent loading and retry, mobile scrolling and other categories', asy
   await page.getByRole('button', { name: 'Videos', exact: true }).click()
   await expect(page.locator('article.videos').first()).toBeVisible()
 })
+
+test('mobile spotlight swipes, filters and reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const hero = page.getByRole('region', { name: 'Featured' })
+  const title = hero.locator('h1')
+  await expect(title).toBeVisible()
+  const first = await title.textContent()
+  await expect(hero.locator('.copy')).toHaveCSS('animation-name', 'none')
+  await hero.dispatchEvent('touchstart', {
+    touches: [{ identifier: 1, clientX: 300, clientY: 240 }],
+  })
+  await hero.dispatchEvent('touchend', {
+    changedTouches: [{ identifier: 1, clientX: 60, clientY: 245 }],
+  })
+  await expect(title).not.toHaveText(first!)
+  await hero.getByLabel('Previous feature').click()
+  await expect(title).toHaveText(first!)
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
+  await expect(page.getByLabel('Language', { exact: true })).toBeHidden()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(page.getByLabel('Language', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Explore' }).click()
+  await expect(hero).toHaveCount(0)
+  await expect(page.locator('.movieTrack').first()).toBeVisible()
+})
