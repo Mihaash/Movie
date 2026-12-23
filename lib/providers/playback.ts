@@ -2,7 +2,9 @@
 export function vidSrcPlayback(src: string | undefined, subtitles: string) {
   if (!src) return undefined
   const url = new URL(src)
+  url.searchParams.set('autoplay', '1')
   if (subtitles) url.searchParams.set('ds_lang', subtitles)
+  else url.searchParams.delete('ds_lang')
   return url.toString()
 }
 
@@ -20,6 +22,13 @@ export type VidBoltOption = {
   group: string
   selected: boolean
   original: boolean
+}
+
+export function isQuality(row: VidBoltOption) {
+  return row?.option === 'quality' || row?.option === 'sourceQuality'
+}
+export function qualityKey(row: VidBoltOption) {
+  return row.option + ':' + row.value
 }
 
 export function vidBoltPanel(data: unknown) {
@@ -46,6 +55,11 @@ export function vidBoltPanel(data: unknown) {
     })
   }
   return {
+    reportsQuality:
+      data.options.some(isQuality) || ('initialGroup' in data && data.initialGroup === 'Quality'),
+    reportsAudio:
+      data.options.some((row) => row?.option === 'audio') ||
+      ('initialGroup' in data && data.initialGroup === 'Audio'),
     options,
     group: 'initialGroup' in data && typeof data.initialGroup === 'string' ? data.initialGroup : '',
   }

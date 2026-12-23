@@ -7,7 +7,7 @@ import {
   ChevronRight,
   ChevronDown,
   Star,
-  Flame,
+  ChevronLeft,
   LayoutGrid,
   Clapperboard,
   Swords,
@@ -20,7 +20,7 @@ import {
   Compass,
   House,
   ExternalLink,
-  Info,
+  Settings,
   TriangleAlert,
 } from 'lucide-react'
 import {
@@ -52,8 +52,14 @@ const tabs = { all: 'All', ...labels }
 type Tab = keyof typeof tabs
 type Results = Partial<Record<Kind, Data>>
 type View = 'home' | 'explore' | 'library'
-type State = Filters & { view: View; tab: Tab; section: SectionId | ''; page: string }
-const start: State = { ...defaults, view: 'home', tab: 'all', section: '', page: '1' }
+type State = Filters & {
+  view: View
+  tab: Tab
+  section: SectionId | ''
+  page: string
+  cursor: string
+}
+const start: State = { ...defaults, view: 'home', tab: 'all', section: '', page: '1', cursor: '' }
 function stateFromLocation() {
   const p = new URLSearchParams(location.search),
     t = p.get('tab') || '',
@@ -61,6 +67,7 @@ function stateFromLocation() {
   return {
     ...filters(p),
     section: sectionId(p.get('section')),
+    cursor: (p.get('cursor') || '').slice(0, 512),
     page: String(pageNumber(p.get('page'))),
     view: v === 'library' || v === 'explore' ? v : 'home',
     tab: Object.hasOwn(tabs, t) ? (t as Tab) : 'all',
@@ -120,7 +127,7 @@ export default function Hub() {
     (k) => !browsingMovies || k !== 'movies',
   )
   function change(p: Partial<State>, replace = false) {
-    const next = { ...s, ...p, page: p.page || '1' }
+    const next = { ...s, ...p, page: p.page || '1', cursor: p.cursor || '' }
     if (p.tab !== undefined || p.q) next.section = ''
     window.history[replace ? 'replaceState' : 'pushState'](null, '', homeUrl(next))
     set(next)
@@ -163,7 +170,15 @@ export default function Hub() {
     if (!ready || library) return
     const ctrl = new AbortController()
     put({})
-    const params = new URLSearchParams({ q, region, lang, genre, year })
+    const params = new URLSearchParams({
+      q,
+      region,
+      lang,
+      genre,
+      year,
+      page: tab === 'all' ? '1' : page,
+      cursor: tab === 'videos' ? s.cursor : '',
+    })
     async function update(kind: Kind) {
       try {
         const r = await fetch('/api/catalog/' + kind + '?' + params, { signal: ctrl.signal })
@@ -187,7 +202,7 @@ export default function Hub() {
     return () => {
       ctrl.abort()
     }
-  }, [ready, q, region, lang, tab, library, revision, genre, year, browsingMovies])
+  }, [ready, q, region, lang, tab, library, revision, genre, year, browsingMovies, page, s.cursor])
   function path(x: Item, trailer = false) {
     return (
       '/' +
@@ -395,11 +410,11 @@ export default function Hub() {
         </form>
         <button
           className="about"
-          aria-label="About delta"
-          title="About delta"
+          aria-label="Settings and About delta"
+          title="Settings and About delta"
           onClick={() => showAbout(true)}
         >
-          <Info />
+          <Settings />
         </button>
         <label className="region">
           <Globe />
@@ -475,8 +490,8 @@ export default function Hub() {
         ) : (
           (section && browsingMovies ? [] : categories).map((kind) => {
             const group = data[kind],
-              Icon = kind === 'movies' && home ? Flame : icons[kind]
-            const name = kind === 'movies' && home ? 'Trending now' : labels[kind]
+              Icon = icons[kind]
+            const name = labels[kind]
             const limit = kind === 'videos' ? 3 : 6
             return (
               <section className="row" key={kind} aria-label={labels[kind]}>
@@ -488,12 +503,12 @@ export default function Hub() {
                       <small className="sampleTag">Demo</small>
                     )}
                   </h2>
-                  {tab === 'all' && group && group.items.length > limit && (
+                  {tab === 'all' && (
                     <button
                       onClick={() => change({ tab: kind })}
                       aria-label={'View all ' + labels[kind]}
                     >
-                      View all <ChevronRight size={17} />
+                      View All <ChevronRight size={17} />
                     </button>
                   )}
                 </div>
@@ -519,6 +534,31 @@ export default function Hub() {
                     No matches in {labels[kind]}. Try another search or filter.
                   </p>
                 )}
+                {tab !== 'all' && group && (
+                  <div className="pagination" aria-label="Catalog pages">
+                    <button
+                      className="soft"
+                      disabled={Number(page) <= 1}
+                      onClick={() =>
+                        change({ page: String(Number(page) - 1), cursor: group.prevCursor })
+                      }
+                    >
+                      <ChevronLeft size={18} />
+                      Previous
+                    </button>
+                    <span aria-live="polite">Page {page}</span>
+                    <button
+                      className="soft"
+                      disabled={!group.hasNext || Number(page) >= 500}
+                      onClick={() =>
+                        change({ page: String(Number(page) + 1), cursor: group.nextCursor })
+                      }
+                    >
+                      Next
+                      <ChevronRight size={18} />
+                    </button>
+                  </div>
+                )}
               </section>
             )
           })
@@ -527,6 +567,9 @@ export default function Hub() {
       {about && (
         <Dialog close={() => showAbout(false)}>
           <h2>About delta</h2>
+          <a className="soft settingsLink" href="/settings/providers">
+            <Settings size={17} /> Provider settings
+          </a>
           <a className="credit" href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">
             <img width="96" src="/tmdb.svg" alt="TMDB" />
           </a>

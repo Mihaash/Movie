@@ -28,8 +28,8 @@ function adapt(x: Anime): Item {
   }
 }
 const query =
-  'query($search:String,$sort:[MediaSort]){Page(perPage:12){media(type:ANIME,isAdult:false,search:$search,sort:$sort){id title{english romaji native} coverImage{large} siteUrl seasonYear episodes externalLinks{site url type language}}}}'
-export async function anilist(f: Filters): Promise<Data> {
+  'query($search:String,$sort:[MediaSort],$page:Int){Page(page:$page,perPage:12){pageInfo{hasNextPage} media(type:ANIME,isAdult:false,search:$search,sort:$sort){id title{english romaji native} coverImage{large} siteUrl seasonYear episodes externalLinks{site url type language}}}}'
+export async function anilist(f: Filters, page = 1): Promise<Data> {
   if (process.env.DEMO_MODE === 'true')
     return samples(titles.map(adapt), f, 'AniList demo catalog.')
   try {
@@ -37,10 +37,11 @@ export async function anilist(f: Filters): Promise<Data> {
     const data = await request('https://graphql.anilist.co', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ query, variables }),
+      body: JSON.stringify({ query, variables: { ...variables, page } }),
     })
     return {
       items: data.data.Page.media.map(adapt),
+      hasNext: data.data.Page.pageInfo?.hasNextPage === true,
       note: f.lang
         ? 'AniList does not verify audio language. Check the viewing service.'
         : undefined,

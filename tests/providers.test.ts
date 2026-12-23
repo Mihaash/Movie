@@ -145,3 +145,146 @@ test('discovery fails visibly without samples and never infers Tamil dubbing', a
   assert.equal(dubbed.status, 'unverified')
   assert.equal(dubbed.items.length, 0)
 })
+test('optional services stay locked even when requested without reviewed clients', async () => {
+  const { extensions, playbackSources } = await import('../lib/providers/registry')
+  const { adapter } = await import('../lib/providers/optional')
+  assert.equal(extensions.length, 5)
+  let requests = 0
+  globalThis.fetch = async () => {
+    requests++
+    throw Error()
+  }
+  for (const service of extensions) {
+    const locked = adapter({ ...service, enabled: true })
+    assert.ok(!locked.search && !locked.check && !locked.dubbed)
+  }
+  assert.deepEqual(await playbackSources('movie/949229', 'IN'), [])
+  assert.equal(requests, 0)
+})
+test('provider search runs concurrently, retains results on denial and ignores duplicates', async () => {
+  const { catalog } = await import('../lib/providers/registry')
+  const { adapter } = await import('../lib/providers/optional')
+  const { films } = await import('../lib/films')
+  let primaryStarted = false
+  let release!: () => void
+  const wait = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const def = { name: 'Test', enabled: true, purpose: 'Test', kind: 'movies' as const }
+  const search = adapter(def, {
+    check: async () => true,
+    search: async () => {
+      assert.ok(primaryStarted)
+      release()
+      return { items: films.slice(0, 2) }
+    },
+  })
+  let forbidden = false
+  const denied = adapter(def, {
+    check: async () => false,
+    search: async () => {
+      forbidden = true
+      return { items: [] }
+    },
+  })
+  const data = await catalog(
+    'movies',
+    { ...defaults, q: 'movie' },
+    1,
+    async () => {
+      primaryStarted = true
+      await wait
+      return { items: [films[0]] }
+    },
+    [search, denied],
+  )
+  assert.equal(data.items.length, 2)
+  assert.equal(forbidden, false)
+  assert.match(data.note!, /unavailable/)
+})
+test('dubbed catalogs require title and region-specific confirmations', async () => {
+  const { adapter } = await import('../lib/providers/optional')
+  const { films } = await import('../lib/films')
+  const proof = { movieId: films[0].id, language: 'ta', region: 'SG', dubbed: true }
+  const source = adapter(
+    { enabled: true, audioCatalog: true, name: 'Test', purpose: 'Test' },
+    {
+      check: async () => true,
+      dubbed: async () => ({
+        items: [films[0]],
+        totalPages: 1,
+        totalResults: 1,
+        page: 1,
+        status: 'ok',
+        confirmations: [proof],
+      }),
+    },
+  )
+  await assert.rejects(source.dubbed!(defaults, 1))
+  proof.region = 'IN'
+  assert.equal((await source.dubbed!(defaults, 1)).items.length, 1)
+})
+test('explicit access denial never produces an alternate VidSrc embed', async () => {
+  const { vidSrc } = await import('../lib/providers/vidsrc')
+  globalThis.fetch = async () => new Response(null, { status: 403 })
+  assert.deepEqual(await vidSrc('movie/949229'), {})
+})
+test('settings use checked responses and do not return credentials', async () => {
+  const { providerStatus } = await import('../lib/providers/status')
+  globalThis.fetch = async (input) => {
+    const host = new URL(String(input)).hostname
+    if (host === 'api.themoviedb.org')
+      return Response.json({
+        images: { secure_base_url: 'https://image.tmdb.org/', poster_sizes: ['w500'] },
+      })
+    return new Response(null, { status: 403 })
+  }
+  const status = await providerStatus()
+  assert.equal(status.find((p) => p.name === 'TMDB')?.state, 'Connected')
+  assert.equal(status.find((p) => p.name === 'VidBolt')?.state, 'Unavailable')
+  assert.equal(status.find((p) => p.name === 'AniList')?.state, 'Unavailable')
+  assert.doesNotMatch(JSON.stringify(status), /test-token|test-key/)
+})
+test('player selection skips unavailable embeds and chooses the first successful response', async () => {
+  const { selectPlayer } = await import('../lib/providers/select-player')
+  const html = () => new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } })
+  let failBolt = false,
+    failSrc = false
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input))
+    if (url.pathname.includes('/info/')) return Response.json({ status_code: 200 })
+    if (url.hostname === 'player.example') {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+      return failSrc ? new Response(null, { status: 503 }) : html()
+    }
+    return failBolt ? new Response(null, { status: 403 }) : html()
+  }
+  const path = 'tv/66732/2/3'
+  assert.equal((await selectPlayer(path, [], 'ta'))?.name, 'VidBolt')
+  failBolt = true
+  const fallback = await selectPlayer(path, [], 'ta')
+  assert.equal(fallback?.name, 'VidSrc')
+  assert.match(fallback!.url, /tv\/66732\/2\/3\?autoplay=1&ds_lang=ta/)
+  failSrc = true
+  assert.equal(await selectPlayer(path, [], ''), undefined)
+})
+test('VidSrc quality is scoped to the exact movie or episode', async () => {
+  const { vidSrc } = await import('../lib/providers/vidsrc')
+  const info = {
+    status_code: 200,
+    type: 'episode',
+    tmdb_id: '66732',
+    season: 2,
+    episode: 3,
+    quality: '1080p',
+  }
+  globalThis.fetch = async () => Response.json(info)
+  assert.equal((await vidSrc('tv/66732/2/3')).maxQuality, '1080p')
+  assert.equal((await vidSrc('tv/66732/2/4')).maxQuality, undefined)
+  assert.equal((await vidSrc('movie/66732')).maxQuality, undefined)
+  info.type = 'movie'
+  info.quality = '720p'
+  assert.equal((await vidSrc('movie/66732')).maxQuality, '720p')
+  info.quality = 'unknown'
+  assert.equal((await vidSrc('movie/66732')).maxQuality, undefined)
+})

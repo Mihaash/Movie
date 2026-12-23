@@ -3,9 +3,8 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import { Logo, Metadata, Save } from '../../common'
 import { detail } from '../../../lib/providers/tmdb'
-import { vidSrc } from '../../../lib/providers/vidsrc'
-import { vidBolt } from '../../../lib/providers/vidbolt'
 import Player from './player'
+import { playbackSources } from '../../../lib/providers/registry'
 export default async function Page({
   params,
   searchParams,
@@ -21,9 +20,9 @@ export default async function Page({
     episode = positive(p.episode)
   const path = type + '/' + id + (type === 'tv' ? '/' + season + '/' + episode : '')
   const region = Object.hasOwn(regions, p.region) ? p.region : 'IN'
-  const [{ item: x, demo, availability }, source] = await Promise.all([
+  const [{ item: x, demo, availability }, extras] = await Promise.all([
     detail(type, id, region),
-    vidSrc(path),
+    playbackSources(path, region),
   ])
   if (!x)
     return (
@@ -80,9 +79,10 @@ export default async function Page({
         <Player
           key={path}
           x={x}
-          src={source.src}
-          bolt={vidBolt(path)}
-          missing={source.missing}
+          extras={extras}
+          path={path}
+          hasSrc={process.env.VIDSRC_BASE_URL !== 'off'}
+          hasBolt={process.env.VIDBOLT_BASE_URL !== 'off'}
           play={p.play === '1'}
           initialTrailer={p.trailer === '1'}
         />

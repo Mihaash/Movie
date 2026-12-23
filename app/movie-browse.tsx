@@ -355,7 +355,7 @@ export default function MovieBrowse({
                     </p>
                   )
                 )}
-                {section && data.status === 'ok' && (
+                {section && (data.status === 'ok' || data.status === 'unverified') && (
                   <div className="pagination" aria-label="Catalog pages">
                     <button
                       className="soft"

@@ -59,16 +59,21 @@ function map(x: Entry, type: 'movie' | 'tv'): Item {
     trailer: x.videos?.results.find((v) => v.site === 'YouTube' && v.type === 'Trailer')?.key,
   }
 }
-export async function movies(f: Filters): Promise<Data> {
+export async function movies(f: Filters, page = 1): Promise<Data> {
   if (!configured)
     return samples(
       films,
       f,
       'TMDB demo catalog. Configure a read token for live movie and TV search.',
     )
+  let hasNext = false
   const groups = await Promise.allSettled(
     (['movie', 'tv'] as const).map(async (type) => {
-      const params: Record<string, string> = { language: 'en-' + f.region, include_adult: 'false' }
+      const params: Record<string, string> = {
+        language: 'en-' + f.region,
+        include_adult: 'false',
+        page: String(page),
+      }
       if (type === 'movie') params.region = f.region
       if (f.q) params.query = f.q
       else {
@@ -77,6 +82,7 @@ export async function movies(f: Filters): Promise<Data> {
         if (f.lang) params.with_original_language = f.lang
       }
       const data = await tmdb((f.q ? 'search/' : 'discover/') + type, params)
+      if (data.total_pages > page && page < 500) hasNext = true
       return (data.results as Entry[])
         .filter(
           (x) =>
@@ -95,6 +101,7 @@ export async function movies(f: Filters): Promise<Data> {
     .filter(Boolean)
   return {
     items,
+    hasNext,
     note: groups.some((g) => g.status === 'rejected')
       ? 'Some TMDB results are unavailable.'
       : undefined,
@@ -159,7 +166,7 @@ export function discoverParameters(section: SectionId, f: Filters, page: number,
   return args
 }
 export async function discoverMovies(section: SectionId, f: Filters, page = 1): Promise<MoviePage> {
-  if (section === 'tamil-dubbed') return verifiedTamilCatalog(page)
+  if (section === 'tamil-dubbed') return verifiedTamilCatalog(f, page)
   const empty = { items: [], page, totalPages: 0, totalResults: 0 }
   if (!configured)
     return {
@@ -171,7 +178,7 @@ export async function discoverMovies(section: SectionId, f: Filters, page = 1): 
     return {
       ...empty,
       status: 'ok',
-      note: 'Tamil Movies contains Tamil originals. Select Tamil or All languages to browse this section.',
+      note: 'This collection contains Tamil originals. Select Tamil or All languages to browse this section.',
     }
   try {
     const data = await tmdb('discover/movie', discoverParameters(section, f, page))
@@ -190,4 +197,11 @@ export async function discoverMovies(section: SectionId, f: Filters, page = 1): 
       note: 'TMDB is unavailable for this section. Please try again.',
     }
   }
+}
+
+export async function checkTmdb() {
+  const result = await tmdb('configuration')
+  return (
+    typeof result.images?.secure_base_url === 'string' && Array.isArray(result.images.poster_sizes)
+  )
 }

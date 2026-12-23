@@ -1,7 +1,7 @@
 import '@fontsource-variable/inter/index.css'
 import './style.css'
 export const metadata = {
-  title: 'delta • Entertainment hub',
+  title: 'delta',
   description: 'Find movies, TV, anime and videos together.',
 }
 export default function Layout({ children }: { children: React.ReactNode }) {

@@ -1,13 +1,23 @@
+import type { Filters } from '../model'
 import type { MoviePage } from '../movie-sections'
-// Neither VidSrc content-info nor VidBolt's documented public interface supplies
-// a discoverable, verified audio inventory. An audio preference is not evidence.
-// Keep the catalog empty until an adapter can provide title-specific verification.
-export async function verifiedTamilCatalog(page: number): Promise<MoviePage> {
+import { extensions } from './registry'
+
+// A reviewed catalog binding must verify Tamil dubbing for each specific
+// movie and region before returning a page. Never infer dubs from metadata.
+export async function verifiedTamilCatalog(filters: Filters, page: number): Promise<MoviePage> {
+  const empty = { items: [], page, totalPages: 0, totalResults: 0 }
+  const catalogs = extensions.flatMap((p) => (p.dubbed ? [p.dubbed] : []))
+  for (const catalog of catalogs) {
+    try {
+      return await catalog(filters, page)
+    } catch {
+      /* Try the next authorized catalog. */
+    }
+  }
+  if (catalogs.length)
+    return { ...empty, status: 'error', note: 'Tamil audio verification is unavailable.' }
   return {
-    items: [],
-    page,
-    totalPages: 0,
-    totalResults: 0,
+    ...empty,
     status: 'unverified',
     note: 'No verified Tamil-dubbed titles are available yet. Our playback providers do not currently supply a verified audio catalog.',
   }

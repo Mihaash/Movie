@@ -64,7 +64,14 @@ export type Item = {
   links?: { name: string; url: string }[]
   sample?: boolean
 }
-export type Data = { items: Item[]; note?: string; demo?: boolean }
+export type Data = {
+  items: Item[]
+  note?: string
+  demo?: boolean
+  hasNext?: boolean
+  nextCursor?: string
+  prevCursor?: string
+}
 export const uid = (x: Item) => [x.kind, x.type, x.id].join('-')
 export function matches(x: Item, f: Filters) {
   const clean = (s: string) =>

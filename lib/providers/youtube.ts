@@ -27,13 +27,14 @@ const demo = [
   video('FZYhL_bVQUQ', 'Leo • Official trailer', 'Sun TV', 'ta', 'லியோ Tamil'),
   video('zSWdZVtXT7E', 'Interstellar • Official trailer', 'Warner Bros. Pictures', 'en'),
 ]
-export async function youtube(f: Filters): Promise<Data> {
+export async function youtube(f: Filters, cursor = ''): Promise<Data> {
   const key = process.env.YOUTUBE_API_KEY
   if (!key || process.env.DEMO_MODE === 'true')
     return samples(demo, f, 'YouTube demo catalog. Configure an API key for live discovery.')
   try {
     const params = new URLSearchParams({
       key,
+      ...(cursor ? { pageToken: cursor } : {}),
       part: 'snippet',
       type: 'video',
       regionCode: f.region,
@@ -45,6 +46,9 @@ export async function youtube(f: Filters): Promise<Data> {
     })
     const result = await request('https://www.googleapis.com/youtube/v3/search?' + params)
     return {
+      hasNext: !!result.nextPageToken,
+      nextCursor: result.nextPageToken,
+      prevCursor: result.prevPageToken,
       items: result.items.map(
         (v: {
           id: { videoId: string }

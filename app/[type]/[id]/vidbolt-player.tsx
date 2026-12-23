@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { PlaybackFrame } from '../../playback-frame'
 import {
   isTamil,
+  isQuality,
+  qualityKey,
   preferredTrack,
   vidBoltPanel,
   type VidBoltOption,
@@ -13,10 +15,13 @@ function audioLabel(track: VidBoltOption) {
   return isTamil(track) && !track.label.includes('தமிழ்') ? 'Tamil (தமிழ்)' : track.label
 }
 
-export default function VidBoltPlayer({ url }: { url: string }) {
+export default function VidBoltPlayer({ url, onFailure }: { url: string; onFailure: () => void }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
-  const initialized = useRef(false)
+  const manual = useRef<string | undefined>(undefined)
+  const lastPreference = useRef<string | undefined>(undefined)
+  const [qualities, setQualities] = useState<VidBoltOption[]>([])
+  const [quality, setQuality] = useState('')
   const [tracks, setTracks] = useState<VidBoltOption[]>([])
   const [selected, setSelected] = useState('')
   const [settings, setSettings] = useState<VidBoltOption[]>([])
@@ -37,26 +42,33 @@ export default function VidBoltPlayer({ url }: { url: string }) {
       if (!panel) return
 
       const available = panel.options.filter((row) => row.option === 'audio')
-      // Subtitle-only panels do not report audio. An audio/settings panel can
-      // replace the list when the active source has changed.
-      if (
-        available.length ||
-        (panel.group !== 'Subtitles' && panel.options.some((row) => row.option !== 'subtitles'))
-      ) {
+      // A panel can describe just one group. Keep the other controls intact.
+      if (panel.reportsQuality) {
+        const levels = panel.options.filter(isQuality)
+        const current = levels.find((row) => row.selected)
+        setQualities(levels)
+        setQuality(current ? qualityKey(current) : '')
+      }
+      if (panel.reportsAudio) {
         setTracks(available)
         const current = available.find((row) => row.selected)
-        const firstReport = !initialized.current && available.length > 0
-        const track = firstReport ? preferredTrack(available) : current
+        if (!available.some((t) => String(t.value) === manual.current)) manual.current = undefined
+        const preferred = preferredTrack(available)
+        const key = preferred ? String(preferred.value) : undefined
+        const shouldSelect = manual.current === undefined && key !== lastPreference.current
+        lastPreference.current = key
+        const track = shouldSelect ? preferred : current
         setSelected(track ? String(track.value) : '')
-        if (firstReport) {
-          initialized.current = true
-          if (track && track !== current && available.length > 1) {
-            frame.current?.contentWindow?.postMessage(
-              { type: 'mobile-option', option: 'audio', value: track.value },
-              origin,
-            )
-          }
+        if (shouldSelect && track && track !== current && available.length > 1) {
+          frame.current?.contentWindow?.postMessage(
+            { type: 'mobile-option', option: 'audio', value: track.value },
+            origin,
+          )
         }
+      }
+      if (!panel.options.length && (panel.reportsAudio || panel.reportsQuality)) {
+        setSettings([])
+        dialog.current?.close()
       }
       if (panel.options.length) {
         setSettings(panel.options)
@@ -72,9 +84,15 @@ export default function VidBoltPlayer({ url }: { url: string }) {
     return () => window.removeEventListener('message', receive)
   }, [origin])
 
+  function chooseQuality(row: VidBoltOption) {
+    apply(row)
+    setQuality(qualityKey(row))
+  }
+
   function chooseAudio(value: string) {
     const track = tracks.find((row) => String(row.value) === value)
     if (track) {
+      manual.current = value
       apply(track)
       setSelected(value)
     }
@@ -109,10 +127,36 @@ export default function VidBoltPlayer({ url }: { url: string }) {
   const groups = [...new Set(settings.map((row) => row.group))]
   return (
     <>
+      <div className="videoQuality" aria-live="polite">
+        Video quality
+        {qualities.length < 2 ? (
+          <span>{qualities[0]?.label ?? 'Check player settings'}</span>
+        ) : (
+          <select
+            aria-label="Video quality"
+            value={quality}
+            onChange={(e) => {
+              const row = qualities.find((item) => qualityKey(item) === e.target.value)
+              if (row) chooseQuality(row)
+            }}
+          >
+            {!quality && (
+              <option disabled value="">
+                Select quality
+              </option>
+            )}
+            {qualities.map((row) => (
+              <option key={qualityKey(row)} value={qualityKey(row)}>
+                {row.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
       <div className="audioPreference" aria-live="polite">
         {audioControl()}
       </div>
-      <PlaybackFrame frame={frame} title="VidBolt player" url={url} />
+      <PlaybackFrame onFailure={onFailure} frame={frame} title="VidBolt player" url={url} />
       <dialog ref={dialog} className="playerSettings" aria-label="VidBolt player settings">
         <div className="sheet">
           <form method="dialog">
@@ -157,13 +201,21 @@ export default function VidBoltPlayer({ url }: { url: string }) {
                 .map((row) => (
                   <button
                     key={row.option + ':' + row.value}
-                    className={row.selected ? 'primary' : 'soft'}
+                    className={
+                      (isQuality(row) ? qualityKey(row) === quality : row.selected)
+                        ? 'primary'
+                        : 'soft'
+                    }
                     onClick={() => {
-                      apply(row)
+                      if (isQuality(row)) chooseQuality(row)
+                      else apply(row)
                       if (row.option === 'server') {
+                        setQualities([])
+                        setQuality('')
                         setTracks([])
                         setSelected('')
-                        initialized.current = false
+                        manual.current = undefined
+                        lastPreference.current = undefined
                       }
                       dialog.current?.close()
                     }}

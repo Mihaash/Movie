@@ -22,7 +22,7 @@ export const movieGenres: Record<string, string> = {
 }
 export const movieSections = [
   { id: 'trending', title: 'Trending', description: 'Popular movies on TMDB' },
-  { id: 'tamil', title: 'Tamil Movies', description: 'Stories in your language' },
+  { id: 'tamil', title: 'Tamil Original', description: 'Movies originally released in Tamil' },
   { id: 'latest', title: 'Latest Releases', description: 'Released in the last 90 days' },
   {
     id: 'tamil-dubbed',

@@ -117,3 +117,20 @@ test('mobile spotlight swipes, filters and reduced motion', async ({ page }) => 
   await expect(hero).toHaveCount(0)
   await expect(page.locator('.movieTrack').first()).toBeVisible()
 })
+test('provider settings and video paging are accessible on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/')
+  await page.getByLabel('View all Videos', { exact: true }).click()
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page.locator('.pagination')).toContainText('Page 2')
+  await expect(page.locator('article.videos')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Previous', exact: true }).click()
+  await expect(page.locator('article.videos')).toHaveCount(3)
+  await page.getByLabel('Settings and About delta').click()
+  await page.getByRole('link', { name: 'Provider settings' }).click()
+  await expect(page.locator('.providers li')).toHaveCount(10)
+  for (const name of ['MovieBox', 'Castle', 'AnimeSalt', 'ReAnime', 'Ravok']) {
+    await expect(page.locator('.providers li').filter({ hasText: name })).toContainText('Disabled')
+  }
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360)
+})
