@@ -9,7 +9,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
   webServer: {
-    command: 'npm run start -- -p 3116 -H 127.0.0.1',
+    command: 'npx --no-install next start -p 3116 -H 127.0.0.1',
     url: 'http://127.0.0.1:3116',
     env: {
       DEMO_MODE: 'true',

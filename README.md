@@ -13,6 +13,10 @@ npm run dev
 
 Open [localhost:3000](http://localhost:3000). For a production build run `npm run build` followed by `npm start`.
 
+## Network access
+
+Production listens on all IPv4 interfaces at the port supplied by the host in `PORT` (default 3000). On a trusted local network, open `http://<server-lan-ip>:3000`. For public access, configure a Node.js web service with `npm ci && npm run build` as its build command and `npm start` as its start command. Route its public HTTPS endpoint to the application port and set provider credentials in the host’s environment. Binding a private machine to all interfaces alone does not create an internet address.
+
 The app runs without a private key. The homepage movie collections require a TMDB credential and `DEMO_MODE=false`. Public providers run live by default. Search and detail pages can still use labeled samples when credentials are missing. Each section displays its own availability or demo label. TMDB credits are in **About delta**. External embeds and outbound links need the internet.
 
 ## Configure providers
